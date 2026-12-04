@@ -43,16 +43,4 @@ Acesse no PC: `http://localhost:8080`
 
 ## Como Jogar no Celular (com Câmera, Microfone, Giroscópio e GPS)
 
-Navegadores móveis exigem **HTTPS** para liberar Câmera, Microfone, Giroscópio e GPS fora de `localhost`. Escolha uma das opções abaixo:
-
-### Opção 1 — Túnel HTTPS instantâneo (mais rápido para testar em aula)
-Com o `mvn spring-boot:run` rodando no PC, abra outro terminal e rode:
-```bash
-cloudflared tunnel --url http://localhost:8080
-```
-*(ou `ngrok http 8080`)* — abra o link `https://...` gerado diretamente no celular e toque em **"Adicionar à tela inicial"** para rodar em tela cheia como app (PWA)!
-
-### Opção 2 — Deploy gratuito com HTTPS direto do GitHub (Render)
-1. Suba este projeto para o seu repositório no GitHub.
-2. Crie um **Web Service** gratuito em `render.com` conectando o repositório (o `Dockerfile` e `render.yaml` já estão prontos).
-3. Em poucos minutos você terá um link `https://crypt-cells-64.onrender.com` permanente para jogar no celular e apresentar ao professor.
+Entre pelo link: 'https://crypt-cells64.onrender.com/'
