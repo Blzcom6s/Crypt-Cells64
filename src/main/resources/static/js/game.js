@@ -37,7 +37,8 @@
   };
 
   const keys = { left: false, right: false, jump: false, atk: false, roll: false };
-  const touch = { left: false, right: false };
+  const touch = { left: false, right: false, atkHeld: false };
+  let portraitPromptDismissed = false;
 
   let player = null;
   let enemies = [];
@@ -57,9 +58,70 @@
     toastTimeout = setTimeout(() => el.classList.add('hidden'), 2800);
   };
 
+  function resizeViewport() {
+    const vv = window.visualViewport;
+    const vw = Math.floor(vv ? vv.width : window.innerWidth);
+    const vh = Math.floor(vv ? vv.height : window.innerHeight);
+
+    document.documentElement.style.setProperty('--app-height', vh + 'px');
+
+    // Ajusta o canvas 16:9 exatamente dentro da area visivel sem cortar bordas
+    const scale = Math.min(vw / W, vh / H);
+    const cssW = Math.max(1, Math.floor(W * scale));
+    const cssH = Math.max(1, Math.floor(H * scale));
+    canvas.style.width = cssW + 'px';
+    canvas.style.height = cssH + 'px';
+
+    updateOrientationPrompt(vw, vh);
+  }
+
+  function updateOrientationPrompt(vw, vh) {
+    const promptEl = document.getElementById('portraitPrompt');
+    if (!promptEl) return;
+    const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    const isPortrait = vh > vw;
+    if (isTouchDevice && isPortrait && !portraitPromptDismissed) {
+      promptEl.classList.remove('hidden');
+    } else {
+      promptEl.classList.add('hidden');
+      if (!isPortrait) portraitPromptDismissed = false;
+    }
+  }
+
+  async function requestLandscapeFullscreen() {
+    try {
+      const root = document.documentElement;
+      if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+        if (root.requestFullscreen) {
+          await root.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+        } else if (root.webkitRequestFullscreen) {
+          root.webkitRequestFullscreen();
+        }
+      }
+      if (screen.orientation && typeof screen.orientation.lock === 'function') {
+        await screen.orientation.lock('landscape').catch(() => {});
+      }
+    } catch {
+      // Alguns navegadores (ex.: iOS Safari) nao permitem lock programatico
+    } finally {
+      setTimeout(resizeViewport, 120);
+      setTimeout(resizeViewport, 400);
+    }
+  }
+
   async function initApp() {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+
+    resizeViewport();
+    window.addEventListener('resize', resizeViewport);
+    window.addEventListener('orientationchange', () => {
+      setTimeout(resizeViewport, 120);
+      setTimeout(resizeViewport, 350);
+    });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', resizeViewport);
     }
 
     bindUIEvents();
@@ -181,6 +243,9 @@
 
   function startNewRun() {
     window.soundEngine.ensureContext();
+    if (('ontouchstart' in window) || (navigator.maxTouchPoints > 0)) {
+      requestLandscapeFullscreen();
+    }
     appState.stages = window.createStages();
     appState.stageIndex = 0;
     appState.score = 0;
@@ -369,6 +434,10 @@
     if (player.atkCooldown > 0) player.atkCooldown -= dt;
     if (player.rollCooldown > 0) player.rollCooldown -= dt;
     if (player.warCryCooldown > 0) player.warCryCooldown -= dt;
+
+    if (touch.atkHeld && player.atkCooldown <= 0) {
+      triggerAttack();
+    }
 
     // Faisca sutil saindo da cabeca em chamas do Prisioneiro
     if (Math.random() < 0.35) {
@@ -1286,6 +1355,31 @@
     document.getElementById('btnOpenStats').onclick = openStatsModal;
     document.getElementById('btnDeathStats').onclick = openStatsModal;
 
+    const btnFs = document.getElementById('btnHudFullscreen');
+    if (btnFs) {
+      btnFs.onclick = () => {
+        if (document.fullscreenElement || document.webkitFullscreenElement) {
+          if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+          else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        } else {
+          requestLandscapeFullscreen();
+        }
+      };
+    }
+
+    const btnForceLand = document.getElementById('btnForceLandscape');
+    if (btnForceLand) {
+      btnForceLand.onclick = () => requestLandscapeFullscreen();
+    }
+
+    const btnDismissPort = document.getElementById('btnDismissPortrait');
+    if (btnDismissPort) {
+      btnDismissPort.onclick = () => {
+        portraitPromptDismissed = true;
+        document.getElementById('portraitPrompt').classList.add('hidden');
+      };
+    }
+
     document.getElementById('btnHudPause').onclick = () => {
       if (appState.mode === 'PLAYING') {
         appState.mode = 'PAUSED';
@@ -1430,23 +1524,132 @@
       if (['ArrowUp', 'KeyW', 'Space'].includes(e.code)) keys.jump = false;
     });
 
-    const holdBtn = (id, onDown, onUp) => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      const down = (e) => { e.preventDefault(); el.classList.add('pressed'); onDown(); };
-      const up = (e) => { e.preventDefault(); el.classList.remove('pressed'); if (onUp) onUp(); };
-      el.addEventListener('pointerdown', down);
-      el.addEventListener('pointerup', up);
-      el.addEventListener('pointercancel', up);
-      el.addEventListener('pointerleave', up);
+    // =========================================================================
+    // MULTI-TOUCH REAL PARA CELULAR (ANDAR + ATACAR + PULAR + ROLAR + GRITO)
+    // =========================================================================
+    const touchRoot = document.getElementById('touchControls');
+    const btnLeft = document.getElementById('btnLeft');
+    const btnRight = document.getElementById('btnRight');
+    const btnJump = document.getElementById('btnJump');
+    const btnAtk = document.getElementById('btnAtk');
+    const btnRoll = document.getElementById('btnRoll');
+    const btnCry = document.getElementById('btnCry');
+
+    const padMargin = 14; // margem generosa para o dedo nao escorregar fora do botao
+
+    const isInside = (el, x, y, margin = padMargin) => {
+      if (!el) return false;
+      const r = el.getBoundingClientRect();
+      return x >= r.left - margin && x <= r.right + margin && y >= r.top - margin && y <= r.bottom + margin;
     };
 
-    holdBtn('btnLeft', () => (touch.left = true), () => (touch.left = false));
-    holdBtn('btnRight', () => (touch.right = true), () => (touch.right = false));
-    holdBtn('btnJump', () => triggerJump());
-    holdBtn('btnAtk', () => triggerAttack());
-    holdBtn('btnRoll', () => triggerRoll());
-    holdBtn('btnCry', () => triggerWarCry('TOQUE'));
+    const syncTouchStateFromList = (touchList) => {
+      let leftOn = false;
+      let rightOn = false;
+      let atkOn = false;
+      let jumpOn = false;
+      let rollOn = false;
+      let cryOn = false;
+
+      for (let i = 0; i < touchList.length; i++) {
+        const t = touchList[i];
+        const x = t.clientX;
+        const y = t.clientY;
+        if (isInside(btnLeft, x, y, 16)) leftOn = true;
+        if (isInside(btnRight, x, y, 16)) rightOn = true;
+        if (isInside(btnAtk, x, y, 12)) atkOn = true;
+        if (isInside(btnJump, x, y, 12)) jumpOn = true;
+        if (isInside(btnRoll, x, y, 10)) rollOn = true;
+        if (isInside(btnCry, x, y, 10)) cryOn = true;
+      }
+
+      touch.left = leftOn;
+      touch.right = rightOn;
+      touch.atkHeld = atkOn;
+
+      if (btnLeft) btnLeft.classList.toggle('pressed', leftOn);
+      if (btnRight) btnRight.classList.toggle('pressed', rightOn);
+      if (btnAtk) btnAtk.classList.toggle('pressed', atkOn);
+      if (btnJump) btnJump.classList.toggle('pressed', jumpOn);
+      if (btnRoll) btnRoll.classList.toggle('pressed', rollOn);
+      if (btnCry) btnCry.classList.toggle('pressed', cryOn);
+    };
+
+    let lastTouchTime = 0;
+
+    if (touchRoot) {
+      touchRoot.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      touchRoot.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        lastTouchTime = performance.now();
+
+        // Dispara acoes instantaneas para cada novo dedo sem afetar os dedos ja pressionados
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const t = e.changedTouches[i];
+          const x = t.clientX;
+          const y = t.clientY;
+          if (isInside(btnJump, x, y, 12)) triggerJump();
+          if (isInside(btnAtk, x, y, 12)) triggerAttack();
+          if (isInside(btnRoll, x, y, 10)) triggerRoll();
+          if (isInside(btnCry, x, y, 10)) triggerWarCry('TOQUE');
+        }
+
+        syncTouchStateFromList(e.touches);
+      }, { passive: false });
+
+      touchRoot.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        lastTouchTime = performance.now();
+        // Permite deslizar o polegar esquerdo entre Esquerda e Direita sem soltar
+        syncTouchStateFromList(e.touches);
+      }, { passive: false });
+
+      const onTouchEnd = (e) => {
+        e.preventDefault();
+        lastTouchTime = performance.now();
+        syncTouchStateFromList(e.touches);
+      };
+
+      touchRoot.addEventListener('touchend', onTouchEnd, { passive: false });
+      touchRoot.addEventListener('touchcancel', onTouchEnd, { passive: false });
+    }
+
+    // Fallback para mouse no PC (ignora eventos sinteticos logo apos toque)
+    const bindMouseBtn = (el, onDown, onUp) => {
+      if (!el) return;
+      el.addEventListener('mousedown', (e) => {
+        if (performance.now() - lastTouchTime < 600) return;
+        e.preventDefault();
+        el.classList.add('pressed');
+        onDown();
+      });
+      const release = () => {
+        if (performance.now() - lastTouchTime < 600) return;
+        el.classList.remove('pressed');
+        if (onUp) onUp();
+      };
+      el.addEventListener('mouseup', release);
+      el.addEventListener('mouseleave', release);
+    };
+
+    bindMouseBtn(btnLeft, () => (touch.left = true), () => (touch.left = false));
+    bindMouseBtn(btnRight, () => (touch.right = true), () => (touch.right = false));
+    bindMouseBtn(btnAtk, () => { touch.atkHeld = true; triggerAttack(); }, () => (touch.atkHeld = false));
+    bindMouseBtn(btnJump, () => triggerJump());
+    bindMouseBtn(btnRoll, () => triggerRoll());
+    bindMouseBtn(btnCry, () => triggerWarCry('TOQUE'));
+
+    // Evita trava de teclas/toques ao minimizar ou trocar de aba
+    const clearAllInputs = () => {
+      keys.left = keys.right = keys.jump = false;
+      touch.left = touch.right = touch.atkHeld = false;
+      [btnLeft, btnRight, btnAtk, btnJump, btnRoll, btnCry].forEach((b) => b && b.classList.remove('pressed'));
+    };
+    window.addEventListener('blur', clearAllInputs);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) clearAllInputs();
+    });
   }
 
   function aabb(a, b) {

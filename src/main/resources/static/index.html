@@ -11,7 +11,20 @@
 </head>
 <body>
   <div id="app">
-    <!-- Canvas principal 64-bit -->
+    <!-- Aviso / Giro Automatico para Paisagem no celular -->
+    <div id="portraitPrompt" class="portrait-prompt hidden">
+      <div class="portrait-prompt-card">
+        <span class="rotate-icon">📱↻</span>
+        <div class="portrait-prompt-text">
+          <strong>Melhor em Paisagem (Horizontal)</strong>
+          <small>Toque para ativar tela cheia e girar automaticamente.</small>
+        </div>
+        <button class="btn-small accent" id="btnForceLandscape">🔄 GIRAR</button>
+        <button class="btn-close-mini" id="btnDismissPortrait" aria-label="Fechar">✕</button>
+      </div>
+    </div>
+
+    <!-- Canvas principal 128x128 HD -->
     <canvas id="gameCanvas" width="1280" height="720"></canvas>
 
     <!-- HUD IN-GAME -->
@@ -59,6 +72,7 @@
             <span id="pillCam" class="s-pill" title="Camera Avatar/Luz">CAM</span>
           </div>
           <div class="hud-actions">
+            <button class="btn-mini" id="btnHudFullscreen" title="Tela Cheia / Paisagem">⛶</button>
             <button class="btn-mini" id="btnHudSensors" title="Sensores">📡</button>
             <button class="btn-mini" id="btnHudPause" title="Pausar">⏸</button>
           </div>
@@ -125,7 +139,7 @@
         </div>
 
         <div class="menu-buttons">
-          <button class="btn-primary btn-glow" id="btnPlay">⚔️ JOGAR AVENTURA</button>
+          <button class="btn-primary btn-glow" id="btnPlay">⚔️ JOGAR AVENTURA (TELA CHEIA)</button>
           <button class="btn-secondary" id="btnOpenSensors">📡 SENSORES & CÂMERA (MOBILE)</button>
           <div class="menu-row-2">
             <button class="btn-secondary" id="btnOpenStats">📊 ESTATÍSTICAS</button>

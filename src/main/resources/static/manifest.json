@@ -3,8 +3,9 @@
   "short_name": "CryptCells64",
   "start_url": "/",
   "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
   "orientation": "landscape",
   "background_color": "#090b12",
   "theme_color": "#e94560",
-  "description": "Mini Platform Adventure 2D 64-bit inspirado em Dead Cells com Spring Boot, Giroscopio, Camera, Microfone, GPS e Internet."
+  "description": "Mini Platform Adventure 2D 128x128 inspirado em Dead Cells com Spring Boot, Giroscopio, Camera, Microfone, GPS e Internet."
 }
