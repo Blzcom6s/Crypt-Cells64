@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d0f18" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>CRYPT CELLS 64 — Aventura 2D</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Canvas principal 64-bit -->
+    <canvas id="gameCanvas" width="1280" height="720"></canvas>
+
+    <!-- HUD IN-GAME -->
+    <div id="hud" class="hidden">
+      <div class="hud-top">
+        <div class="hud-left">
+          <div class="avatar-frame" id="hudAvatarBox" title="Avatar da Camera">
+            <img id="hudAvatarImg" alt="Avatar" class="hidden" />
+            <span id="hudAvatarFallback">🔥</span>
+          </div>
+          <div class="hud-vitals">
+            <div class="hud-name-row">
+              <span id="hudPlayerName">PRISIONEIRO</span>
+              <span class="lvl-pill" id="hudLevelPill">NV 1</span>
+              <span class="lives-pill" id="hudLives">♥♥♥</span>
+            </div>
+            <div class="bar-wrap hp-wrap">
+              <div class="bar-fill hp-fill" id="hudHpBar" style="width:100%"></div>
+              <span class="bar-text" id="hudHpText">100 / 100</span>
+            </div>
+            <div class="bar-wrap xp-wrap">
+              <div class="bar-fill xp-fill" id="hudXpBar" style="width:0%"></div>
+              <span class="bar-text" id="hudXpText">XP 0 / 100</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-center">
+          <div class="stage-banner" id="hudStageName">FASE 1 — CELAS DOS CONDENADOS</div>
+          <div class="score-row">
+            <span>🪙 <b id="hudCoins">0</b></span>
+            <span>💠 <b id="hudCells">0</b></span>
+            <span>💀 <b id="hudKills">0</b></span>
+            <span>⭐ <b id="hudScore">0</b></span>
+          </div>
+          <div class="biome-tag" id="hudBiomeTag">🌍 Bioma: Celas Sombrias</div>
+        </div>
+
+        <div class="hud-right">
+          <div class="sensor-pills">
+            <span id="pillNet" class="s-pill on" title="Internet / Servidor Spring Boot">NET</span>
+            <span id="pillGyro" class="s-pill" title="Giroscopio">GYRO</span>
+            <span id="pillMic" class="s-pill" title="Microfone (Grito de Guerra)">MIC</span>
+            <span id="pillGps" class="s-pill" title="GPS Bioma">GPS</span>
+            <span id="pillCam" class="s-pill" title="Camera Avatar/Luz">CAM</span>
+          </div>
+          <div class="hud-actions">
+            <button class="btn-mini" id="btnHudSensors" title="Sensores">📡</button>
+            <button class="btn-mini" id="btnHudPause" title="Pausar">⏸</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Barra de Boss (Fase 3) -->
+      <div id="bossBarContainer" class="boss-bar-wrap hidden">
+        <div class="boss-title">⚔️ GUARDIÃO DA CRIPTA ⚔️</div>
+        <div class="bar-wrap boss-hp-wrap">
+          <div class="bar-fill boss-hp-fill" id="bossHpBar" style="width:100%"></div>
+        </div>
+      </div>
+
+      <!-- Notificacao flutuante (Level up, Grito, Bioma, Sensor) -->
+      <div id="toastBanner" class="toast hidden"></div>
+
+      <!-- Controles Mobile Touch -->
+      <div id="touchControls" class="touch-controls">
+        <div class="touch-left">
+          <button class="t-btn t-dir" id="btnLeft" aria-label="Esquerda">◀</button>
+          <button class="t-btn t-dir" id="btnRight" aria-label="Direita">▶</button>
+        </div>
+        <div class="touch-center-mic">
+          <div class="mic-meter-mini" title="Nivel do Microfone">
+            <div id="hudMicMeterFill" class="mic-meter-fill"></div>
+          </div>
+          <button class="t-btn t-cry" id="btnCry" aria-label="Grito de Guerra">📢<small>GRITO</small></button>
+        </div>
+        <div class="touch-right">
+          <button class="t-btn t-roll" id="btnRoll" aria-label="Rolar">💨<small>ROLL</small></button>
+          <button class="t-btn t-atk" id="btnAtk" aria-label="Atacar">⚔️<small>ATK</small></button>
+          <button class="t-btn t-jump" id="btnJump" aria-label="Pular">⬆<small>PULO</small></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MENU INICIAL -->
+    <div id="screenMenu" class="overlay-screen">
+      <div class="menu-card gothic-panel">
+        <div class="title-badge">SPRING BOOT • 128×128 HD PIXEL ART</div>
+        <h1 class="game-title">CRYPT CELLS <span>64</span></h1>
+        <p class="subtitle">Corra, lute, sobreviva às 3 masmorras e evolua a cada morte.</p>
+
+        <div class="player-summary-bar">
+          <div class="avatar-frame large" id="menuAvatarBox">
+            <img id="menuAvatarImg" alt="Avatar" class="hidden" />
+            <span id="menuAvatarFallback">🔥</span>
+          </div>
+          <div class="player-summary-info">
+            <div class="summary-top">
+              <strong id="menuPlayerName">Prisioneiro</strong>
+              <span class="rank-badge" id="menuRankTitle">Prisioneiro</span>
+            </div>
+            <div class="summary-meta">
+              <span id="menuLevelText">Nível 1</span> •
+              <span id="menuXpText">0 / 100 XP</span> •
+              <span id="menuBestScore">Recorde: 0</span>
+            </div>
+            <div class="summary-sensors" id="menuSensorSummary">
+              🌐 Conectando ao servidor Spring Boot...
+            </div>
+          </div>
+        </div>
+
+        <div class="menu-buttons">
+          <button class="btn-primary btn-glow" id="btnPlay">⚔️ JOGAR AVENTURA</button>
+          <button class="btn-secondary" id="btnOpenSensors">📡 SENSORES & CÂMERA (MOBILE)</button>
+          <div class="menu-row-2">
+            <button class="btn-secondary" id="btnOpenStats">📊 ESTATÍSTICAS</button>
+            <button class="btn-secondary" id="btnOpenSettings">⚙️ CONFIGURAÇÕES</button>
+          </div>
+          <button class="btn-danger" id="btnExit">🚪 SAIR DO JOGO</button>
+        </div>
+
+        <div class="controls-hint">
+          PC: A/D Mover • W/Espaço Pulo Duplo • J/Z Espada • K/Shift Rolar • E Grito | Celular: Touch + Giroscópio + Microfone
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: SENSORES DO EQUIPAMENTO (Giroscopio, Camera, Microfone, GPS, Internet) -->
+    <div id="screenSensors" class="overlay-screen hidden">
+      <div class="modal-card gothic-panel wide">
+        <div class="modal-header">
+          <h2>📡 RECURSOS DO EQUIPAMENTO</h2>
+          <button class="btn-close" data-close="screenSensors">✕</button>
+        </div>
+        <div class="sensors-grid">
+          <!-- 1. CAMERA -->
+          <div class="sensor-card">
+            <h3>📷 Câmera (Avatar 128×128 & Luz)</h3>
+            <p class="s-desc">Tire uma foto para virar seu retrato 128×128 HD Pixel Art no HUD e na Tela de Morte. Também lê a luz ambiente para o bônus das sombras.</p>
+            <div class="cam-preview-row">
+              <video id="cameraVideo" autoplay playsinline muted class="cam-video"></video>
+              <canvas id="cameraPixelCanvas" width="128" height="128" class="cam-pixel"></canvas>
+            </div>
+            <div class="s-status" id="camStatus">Desativada</div>
+            <div class="btn-inline">
+              <button class="btn-small" id="btnStartCam">Ativar Câmera</button>
+              <button class="btn-small accent" id="btnCaptureAvatar">Capturar Avatar 128×128</button>
+            </div>
+          </div>
+
+          <!-- 2. GIROSCOPIO -->
+          <div class="sensor-card">
+            <h3>🧭 Giroscópio (Inclinação)</h3>
+            <p class="s-desc">Incline o celular para mover o personagem ou dar uma sacudida rápida para rolar (Dodge Roll).</p>
+            <div class="telemetry-box">
+              <div>Inclinação Lateral: <b id="gyroGammaVal">0°</b></div>
+              <div>Inclinação Frontal: <b id="gyroBetaVal">0°</b></div>
+            </div>
+            <div class="s-status" id="gyroStatus">Aguardando ativação</div>
+            <div class="btn-inline">
+              <button class="btn-small accent" id="btnEnableGyro">Ativar Giroscópio</button>
+            </div>
+          </div>
+
+          <!-- 3. MICROFONE -->
+          <div class="sensor-card">
+            <h3>🎤 Microfone (Grito de Guerra)</h3>
+            <p class="s-desc">Fale alto ou assopre no microfone para disparar uma onda de choque que atordoa e causa dano nos inimigos próximos!</p>
+            <div class="mic-bar-large">
+              <div id="modalMicFill" class="mic-bar-fill"></div>
+              <div id="modalMicThreshLine" class="mic-thresh-line" style="left:25%"></div>
+            </div>
+            <div class="s-status" id="micStatus">Desativado</div>
+            <div class="btn-inline">
+              <button class="btn-small accent" id="btnEnableMic">Ativar Microfone</button>
+            </div>
+          </div>
+
+          <!-- 4. GPS -->
+          <div class="sensor-card">
+            <h3>📍 GPS (Bioma Real & Clima)</h3>
+            <p class="s-desc">Usa sua localização real e consulta o servidor Spring Boot + clima ao vivo para liberar buffs exclusivos na partida.</p>
+            <div class="telemetry-box" id="gpsTelemetry">
+              Coordenadas: — | Bioma: Celas Sombrias
+            </div>
+            <div class="s-status" id="gpsStatus">Não localizado</div>
+            <div class="btn-inline">
+              <button class="btn-small accent" id="btnEnableGps">Ativar GPS & Bioma</button>
+            </div>
+          </div>
+
+          <!-- 5. INTERNET -->
+          <div class="sensor-card full-span">
+            <h3>🌐 Internet & Servidor Spring Boot</h3>
+            <p class="s-desc">Sincroniza progresso, nível, avatar, ranking global e clima via REST API. Se ficar offline, guarda em fila local e envia quando a rede voltar.</p>
+            <div class="net-row">
+              <span id="netStatusText">Verificando conexão...</span>
+              <button class="btn-small" id="btnSyncNow">Sincronizar Agora</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: CONFIGURACOES -->
+    <div id="screenSettings" class="overlay-screen hidden">
+      <div class="modal-card gothic-panel">
+        <div class="modal-header">
+          <h2>⚙️ CONFIGURAÇÕES</h2>
+          <button class="btn-close" data-close="screenSettings">✕</button>
+        </div>
+        <div class="settings-form">
+          <label>
+            Nome do Prisioneiro (salvo no banco Spring Boot)
+            <input type="text" id="setUsername" maxlength="25" placeholder="Seu nome..." />
+          </label>
+
+          <label>
+            Modo de Controle
+            <select id="setControlMode">
+              <option value="TOUCH_AND_GYRO">Touch + Giroscópio</option>
+              <option value="TOUCH_ONLY">Apenas Touch / Teclado</option>
+              <option value="GYRO_PRIMARY">Giroscópio Principal</option>
+            </select>
+          </label>
+
+          <label>
+            Volume Geral: <b id="lblVol">70%</b>
+            <input type="range" id="setVolume" min="0" max="1" step="0.05" value="0.7" />
+          </label>
+
+          <div class="toggle-row">
+            <label class="checkbox-label"><input type="checkbox" id="setMusic" checked /> Música 64-bit</label>
+            <label class="checkbox-label"><input type="checkbox" id="setSfx" checked /> Efeitos Sonoros (SFX)</label>
+          </div>
+
+          <label>
+            Sensibilidade do Giroscópio: <b id="lblGyroSens">1.0x</b>
+            <input type="range" id="setGyroSens" min="0.4" max="2.2" step="0.1" value="1.0" />
+          </label>
+
+          <label>
+            Sensibilidade do Microfone (Grito): <b id="lblMicThresh">25%</b>
+            <input type="range" id="setMicThresh" min="0.08" max="0.7" step="0.02" value="0.25" />
+          </label>
+
+          <div class="modal-footer-btns">
+            <button class="btn-primary" id="btnSaveSettings">💾 SALVAR CONFIGURAÇÕES</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: ESTATISTICAS E RANKING -->
+    <div id="screenStats" class="overlay-screen hidden">
+      <div class="modal-card gothic-panel wide">
+        <div class="modal-header">
+          <h2>📊 ESTATÍSTICAS & EVOLUÇÃO</h2>
+          <button class="btn-close" data-close="screenStats">✕</button>
+        </div>
+        <div class="stats-tabs">
+          <button class="tab-btn active" data-tab="tabProfile">Perfil & Atributos</button>
+          <button class="tab-btn" data-tab="tabHistory">Histórico de Runs</button>
+          <button class="tab-btn" data-tab="tabLeaderboard">Ranking Global 🌐</button>
+        </div>
+
+        <div id="tabProfile" class="tab-pane active">
+          <div class="xp-curve-card">
+            <div class="xp-head">
+              <strong id="stLevelBadge">NÍVEL 1 — PRISIONEIRO</strong>
+              <span id="stXpNumbers">0 / 100 XP</span>
+            </div>
+            <div class="bar-wrap xp-wrap big">
+              <div class="bar-fill xp-fill" id="stXpBar" style="width:0%"></div>
+            </div>
+            <small class="curve-note">Progressão exponencial: quanto maior o nível, mais XP é exigido (100 × nível^1.65).</small>
+          </div>
+
+          <div class="stats-grid" id="stAttributesGrid"></div>
+          <div class="stats-grid secondary" id="stCareerGrid"></div>
+        </div>
+
+        <div id="tabHistory" class="tab-pane hidden">
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr><th>Resultado</th><th>Fase</th><th>Pontos</th><th>Abates</th><th>XP</th><th>Bioma</th></tr>
+              </thead>
+              <tbody id="stRunsBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="tabLeaderboard" class="tab-pane hidden">
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr><th>#</th><th>Jogador</th><th>Nível</th><th>Recorde</th><th>Abates</th><th>Bioma GPS</th></tr>
+              </thead>
+              <tbody id="stLeaderBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TELA DE PAUSA -->
+    <div id="screenPause" class="overlay-screen hidden">
+      <div class="menu-card gothic-panel compact">
+        <h2 class="pause-title">⏸ JOGO PAUSADO</h2>
+        <div class="menu-buttons">
+          <button class="btn-primary" id="btnResume">▶ CONTINUAR</button>
+          <button class="btn-secondary" id="btnPauseSensors">📡 SENSORES</button>
+          <button class="btn-secondary" id="btnPauseSettings">⚙️ CONFIGURAÇÕES</button>
+          <button class="btn-danger" id="btnQuitToMenu">🏠 VOLTAR AO MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TELA DE MORTE (DEAD CELLS STYLE) -->
+    <div id="screenDeath" class="overlay-screen hidden death-bg">
+      <div class="death-card gothic-panel">
+        <div class="death-skull-row">
+          <div class="avatar-frame large dead-avatar">
+            <img id="deathAvatarImg" alt="Avatar" class="hidden" />
+            <span id="deathAvatarFallback">💀</span>
+          </div>
+          <div>
+            <h2 class="death-title" id="deathMainTitle">VOCÊ MORREU</h2>
+            <p class="death-cause" id="deathCauseText">Abatido nas Celas dos Condenados</p>
+          </div>
+        </div>
+
+        <div class="death-stats-grid">
+          <div class="d-stat"><span>Fase Alcançada</span><b id="dStage">1 / 3</b></div>
+          <div class="d-stat"><span>Pontuação</span><b id="dScore">0</b></div>
+          <div class="d-stat"><span>Moedas / Células</span><b id="dLoot">0 / 0</b></div>
+          <div class="d-stat"><span>Inimigos Abatidos</span><b id="dKills">0</b></div>
+        </div>
+
+        <div class="death-xp-box">
+          <div class="xp-head">
+            <span id="dXpGainText">+0 XP OBTIDO</span>
+            <span id="dLevelUpBadge" class="lvlup-badge hidden">⬆️ LEVEL UP!</span>
+          </div>
+          <div class="bar-wrap xp-wrap big">
+            <div class="bar-fill xp-fill" id="dXpBar" style="width:0%"></div>
+            <span class="bar-text" id="dXpLabel">Nível 1 (0 / 100)</span>
+          </div>
+        </div>
+
+        <div class="menu-buttons">
+          <button class="btn-primary btn-glow" id="btnRespawn">🔥 RENASCER NA CRIPTA</button>
+          <div class="menu-row-2">
+            <button class="btn-secondary" id="btnDeathStats">📊 ESTATÍSTICAS</button>
+            <button class="btn-secondary" id="btnDeathMenu">🏠 MENU INICIAL</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TELA DE SAIDA -->
+    <div id="screenExit" class="overlay-screen hidden">
+      <div class="menu-card gothic-panel compact">
+        <h2 class="game-title small">ATÉ A PRÓXIMA RUN</h2>
+        <p class="subtitle">Seu progresso foi salvo e os sensores (Câmera, Microfone e Giroscópio) foram encerrados com segurança.</p>
+        <div class="menu-buttons">
+          <button class="btn-primary" id="btnReturnFromExit">🔄 RETORNAR AO JOGO</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/audio.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/sensors.js"></script>
+  <script src="/js/textures.js"></script>
+  <script src="/js/levels.js"></script>
+  <script src="/js/game.js"></script>
+</body>
+</html>
